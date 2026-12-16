@@ -6,8 +6,9 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 install -D -o root -g root -m 0644 k95_clock.py /usr/local/libexec/redthunder-k95-clock.py
-install -o root -g root -m 0644 redthunder-k95-clock.service redthunder-k95-clock.timer /etc/systemd/system/
-install -o root -g root -m 0644 90-redthunder-k95-clock.rules /etc/udev/rules.d/
+install -D -o root -g root -m 0644 systemd/redthunder-k95-clock.service /etc/systemd/system/redthunder-k95-clock.service
+install -D -o root -g root -m 0644 systemd/redthunder-k95-clock.timer /etc/systemd/system/redthunder-k95-clock.timer
+install -D -o root -g root -m 0644 udev/90-redthunder-k95-clock.rules /etc/udev/rules.d/90-redthunder-k95-clock.rules
 restorecon /usr/local/libexec/redthunder-k95-clock.py /etc/systemd/system/redthunder-k95-clock.{service,timer} /etc/udev/rules.d/90-redthunder-k95-clock.rules
 systemd-analyze verify /etc/systemd/system/redthunder-k95-clock.service /etc/systemd/system/redthunder-k95-clock.timer
 udevadm verify /etc/udev/rules.d/90-redthunder-k95-clock.rules
