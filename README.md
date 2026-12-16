@@ -1,36 +1,48 @@
-# RedThunder K95 clock synchronization for Fedora
+# RedThunder K95 clock synchronization for Fedora and Arch Linux
 
-A native Python 3 helper sends Fedora's **local time and date** to the K95 over
-Linux hidraw. A systemd timer runs at boot and every minute; a udev rule also
-requests synchronization on USB connection. After suspend, a missed calendar
-timer runs on resume. An unplugged keyboard is a normal, quiet no-op.
+A Python 3 helper sends local time and date to the K95 over Linux hidraw. It
+supports the wired keyboard `258a:019d` and the wireless receiver `258a:0150`.
+A systemd timer runs at boot and every minute, and a udev rule triggers a sync
+when the keyboard or receiver is connected. Unplugging the device is treated as
+a no-op.
 
-Verified on Fedora 44 with the wired **SINO WEALTH K95, USB 258a:019d** on
-2026-10-30. I confirmed the displayed clock updated correctly. The
-helper matches its exact vendor-interface descriptor, not a fixed hidraw number.
+The helper matches each interface by its exact HID report descriptor rather
+than a fixed hidraw number.
+
+The installer detects Fedora and Arch Linux from `/etc/os-release` and selects
+the matching setup automatically. Fedora keeps its SELinux context relabel via
+`restorecon`; Arch skips that step because SELinux is not enabled by default.
 
 ## Connection
 
-Connect the keyboard's USB cable and select **wired mode** for synchronization.
-This implementation supports that tested connection. Bluetooth and the
-258a:0150 wireless receiver are not implemented. A cable used only for charging
-while the keyboard remains in wireless mode may not expose the required interface.
+- **Wired:** connect the keyboard by USB cable and select **wired mode**. The
+  driver uses vendor interface `01` of `258a:019d` and its 520-byte feature
+  report ID `0x09`.
+- **Wireless:** plug in the `258a:0150` receiver and turn the keyboard on. The
+  driver uses vendor interface `01`, which exposes the 20-byte report ID
+  `0x13`. The boot keyboard interface `00` is ignored. The driver sends the
+  clock packet and waits for the receiver to echo it.
 
-The helper uses the system timezone (`/etc/localtime`), including DST. It copies
-the computer's time; Fedora's normal time synchronization keeps that time accurate.
+The helper uses the system timezone from `/etc/localtime`, including DST, and
+copies the computer's local time. Normal system time synchronization keeps that
+time accurate.
 
-## Install / reinstall
+## Install or reinstall
 
 ```sh
-cd ~/Workspace/redthunder-k95-clock
+cd ~/Workspace/RedThunkder-K95-Clock-Driver
 python3 -m unittest -v
 sudo bash install.sh
 ```
 
-Runtime dependency: Fedora's Python 3 standard library, systemd and udev.
-No Windows software runs as part of synchronization.
+Runtime requirements on both distributions are Python 3 with its standard
+library, systemd, and udev. On Arch, install them with
+`sudo pacman -S --needed python systemd` if they are not already present.
 
-## Status and manual synchronization
+The installer verifies the systemd units and udev rule, reloads systemd and
+udev, enables the timer, and runs the service once.
+
+## Status and manual sync
 
 ```sh
 systemctl list-timers redthunder-k95-clock.timer
@@ -40,22 +52,32 @@ python3 k95_clock.py --dry-run
 ```
 
 The oneshot service normally shows **inactive (dead)** between runs; the timer
-should show **active (waiting)**. A successful USB transfer is logged as
-`clock report sent`. There is no implemented clock readback; this log confirms
-transfer, while the display provides end-to-end confirmation.
+should show **active (waiting)**. A successful transfer is logged as
+`clock report sent`. Wireless sync also requires the receiver's matching echo;
+a timeout is reported as a failed sync. There is no clock readback on the
+wired path; the keyboard display confirms the result.
 
-If the clock stops updating, check wired mode and run `--dry-run`. If no device
-matches, a firmware revision may expose a different descriptor; examine it before
-extending the match. Permission/USB errors are recorded in the journal and retried
-at the next minute. No broad device permissions or custom kernel module are needed.
+If the clock stops updating, check the connection mode and run `--dry-run`. A
+firmware revision may expose a different descriptor; inspect it before
+extending the match. Permission, USB, and acknowledgement errors appear in the
+journal and are retried at the next minute.
 
 ## Remove
 
 ```sh
-cd ~/Workspace/redthunder-k95-clock
+cd ~/Workspace/RedThunkder-K95-Clock-Driver
 sudo bash uninstall.sh
 ```
 
-Source and protocol notes remain in this directory. During development,
-`innoextract` was installed to examine the vendor installer; it is not a runtime
-dependency. Temporary research files are in `/tmp/opencode/k95-research`.
+## Layout
+
+- `k95_clock.py`: hidraw clock sync helper
+- `test_k95_clock.py`: unit tests
+- `lib/platform.sh`: Fedora/Arch detection and platform settings
+- `systemd/`: service and timer units
+- `udev/`: device connection rule
+- `install.sh` / `uninstall.sh`: system installation scripts
+- `PROTOCOL.md`: packet formats and reverse-engineering notes
+
+`innoextract` was used during initial research to inspect the vendor installer
+and is not a runtime dependency.
